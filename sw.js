@@ -1,5 +1,5 @@
 /* خدمة العمل: هيكل التطبيق للعمل دون اتصال + السور المحفوظة */
-const SHELL = "mns-shell-v4";
+const SHELL = "mns-shell-v5";
 const AUDIO = "mns-audio-v2";
 const SHELL_URL = new URL("./index.html", self.location.href).href;
 const SHELL_ASSETS = [
@@ -103,7 +103,7 @@ self.addEventListener("fetch", (event) => {
   let url;
   try { url = new URL(req.url); } catch (e) { return; }
 
-  if (url.hostname === "cdn.mp3quran.net") {
+  if (/(^|\.)mp3quran\.net$/.test(url.hostname)) {
     event.respondWith(audioResponse(req, url));
     return;
   }

@@ -57,6 +57,8 @@ h1{font-size:21px;line-height:1.2;margin:0;font-weight:700;letter-spacing:.2px}
   transition:background .15s,color .15s;
 }
 .seg button.on{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.10)}
+.segs{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:0 0 auto}
+.segs .seg button{white-space:nowrap}
 .searchrow{display:flex;gap:8px;align-items:center}
 #q{
   flex:1 1 auto; min-width:0; background:var(--surface); border:1px solid var(--line);
@@ -248,12 +250,18 @@ h1{font-size:21px;line-height:1.2;margin:0;font-weight:700;letter-spacing:.2px}
     <div class="top-inner">
       <div class="brand">
         <div>
-          <h1>محمد المنشاوي</h1>
+          <h1 id="reciterTitle">محمد المنشاوي</h1>
           <p class="sub" id="subline">114 سورة · مرتل</p>
         </div>
-        <div class="seg" role="tablist" aria-label="الرواية">
-          <button type="button" data-riwaya="murattal" role="tab" class="on">مرتل</button>
-          <button type="button" data-riwaya="mujawwad" role="tab">مجود</button>
+        <div class="segs">
+          <div class="seg" role="tablist" aria-label="القارئ">
+            <button type="button" data-reciter="minshawi" role="tab" class="on">المنشاوي</button>
+            <button type="button" data-reciter="dosari" role="tab">الدوسري</button>
+          </div>
+          <div class="seg" id="riwayaSeg" role="tablist" aria-label="الرواية">
+            <button type="button" data-riwaya="murattal" role="tab" class="on">مرتل</button>
+            <button type="button" data-riwaya="mujawwad" role="tab">مجود</button>
+          </div>
         </div>
       </div>
       <div class="searchrow">
@@ -279,7 +287,7 @@ h1{font-size:21px;line-height:1.2;margin:0;font-weight:700;letter-spacing:.2px}
     <p class="empty" id="empty" hidden>لا توجد نتائج</p>
 
     <footer class="credit">
-      <p>الصوت من <a href="https://mp3quran.net" target="_blank" rel="noopener">mp3quran.net</a> — تلاوات الشيخ محمد صديق المنشاوي (١٣٧٨ هـ).<br>
+      <p>الصوت من <a href="https://mp3quran.net" target="_blank" rel="noopener">mp3quran.net</a> — تلاوات الشيخ محمد صديق المنشاوي (١٣٧٨ هـ) والشيخ ياسر الدوسري.<br>
       يُبث الصوت كما هو دون أي تعديل أو إعادة ترميز.</p>
     </footer>
   </main>
@@ -352,11 +360,23 @@ var SURAHS = [
 [111,"المسد"],[112,"الإخلاص"],[113,"الفلق"],[114,"الناس"]
 ];
 
-var RECITER = "الشيخ محمد صديق المنشاوي";
-var RIWAYAT = {
-  murattal:{ label:"مرتل", server:"https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/" },
-  mujawwad:{ label:"مجود", server:"https://cdn.mp3quran.net/audio/muhammad-minshawi/r2/" }
+/* القرّاء: لكل قارئ رواياته ومساراته على mp3quran (ملفات 001.mp3 … 114.mp3) */
+var RECITERS = {
+  minshawi:{
+    title:"محمد المنشاوي", short:"المنشاوي", name:"الشيخ محمد صديق المنشاوي",
+    riwayat:{
+      murattal:{ label:"مرتل", server:"https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/" },
+      mujawwad:{ label:"مجود", server:"https://cdn.mp3quran.net/audio/muhammad-minshawi/r2/" }
+    }
+  },
+  dosari:{
+    title:"ياسر الدوسري", short:"الدوسري", name:"الشيخ ياسر الدوسري",
+    riwayat:{
+      murattal:{ label:"مرتل", server:"https://cdn.mp3quran.net/audio/yasser-dosari/r1/" }
+    }
+  }
 };
+var RECITER, RIWAYAT;                 /* يُضبطان حسب القارئ المختار */
 var SPEEDS = [0.75,1,1.25,1.5];
 var SLEEPS = [["off","إيقاف"],["10","10 دقائق"],["20","20 دقيقة"],["30","30 دقيقة"],["45","45 دقيقة"],["60","ساعة واحدة"],["end","حتى نهاية السورة"]];
 var AUDIO_CACHE = "mns-audio-v2";        /* ذاكرة الصوت المشترك مع service worker */
@@ -368,6 +388,10 @@ function sget(k,d){ try{ var v=localStorage.getItem(PREFIX+k); return v==null?d:
 function sset(k,v){ try{ localStorage.setItem(PREFIX+k,JSON.stringify(v)); }catch(e){} }
 
 /* ---------- state ---------- */
+var reciter = sget("reciter","minshawi");
+if(!RECITERS[reciter]) reciter = "minshawi";
+RIWAYAT = RECITERS[reciter].riwayat;
+RECITER = RECITERS[reciter].name;
 var riwaya = sget("riwaya","murattal");
 if(!RIWAYAT[riwaya]) riwaya = "murattal";
 var favs = new Set(sget("favs",[]));
@@ -392,10 +416,42 @@ var pTitle=$("pTitle"), pSub=$("pSub"), pFav=$("pFav"), seekEl=$("seek"),
     speedBtn=$("speedBtn"), sleepBtn=$("sleepBtn"), resumeEl=$("resume"),
     rName=$("rName"), rMeta=$("rMeta"), sheetEl=$("sheet"), sheetTitle=$("sheetTitle"),
     sheetBody=$("sheetBody"), toastEl=$("toast"), favFilterEl=$("favFilter"), subline=$("subline"),
-    savedFilterEl=$("savedFilter"), storageEl=$("storageLine");
+    savedFilterEl=$("savedFilter"), storageEl=$("storageLine"),
+    reciterTitleEl=$("reciterTitle"), riwayaSegEl=$("riwayaSeg");
 
 /* ---------- helpers ---------- */
-function url(r,n){ return RIWAYAT[r].server + ("00"+n).slice(-3) + ".mp3"; }
+function pad3(n){ return ("00"+n).slice(-3); }
+function urlFor(server,n){ return server + pad3(n) + ".mp3"; }
+function url(r,n){ return urlFor(RIWAYAT[r].server,n); }
+/* مفاتيح التخزين: تبقى "riwaya:surah" للمنشاوي حتى لا تُفقد السور المحفوظة القديمة */
+function pkeyFor(cid,r,n){ return (cid==="minshawi" ? "" : cid+"|") + r + ":" + n; }
+function pkey(r,n){ return pkeyFor(reciter,r,n); }
+function recOf(l){ return (l && l.reciter && RECITERS[l.reciter]) ? l.reciter : "minshawi"; }
+function riwayaLabelOf(cid,r){ return (RECITERS[cid] && RECITERS[cid].riwayat[r]) ? RECITERS[cid].riwayat[r].label : ""; }
+function syncControls(){
+  document.querySelectorAll("[data-reciter]").forEach(function(x){
+    var on = x.dataset.reciter===reciter;
+    x.classList.toggle("on", on);
+    x.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  document.querySelectorAll("[data-riwaya]").forEach(function(x){
+    x.hidden = !RIWAYAT[x.dataset.riwaya];
+    var on = x.dataset.riwaya===riwaya;
+    x.classList.toggle("on", on);
+    x.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  riwayaSegEl.hidden = Object.keys(RIWAYAT).length < 2;
+  reciterTitleEl.textContent = RECITERS[reciter].title;
+  refreshAllDlButtons();          /* حالة ↓ / ✓ تتبع القارئ الحالي */
+}
+function applyReciter(id){
+  reciter = id; sset("reciter", reciter);
+  RIWAYAT = RECITERS[id].riwayat;
+  RECITER = RECITERS[id].name;
+  if(!RIWAYAT[riwaya]) riwaya = "murattal";
+  sset("riwaya", riwaya);
+  syncControls();
+}
 function nameOf(n){ for(var i=0;i<SURAHS.length;i++) if(SURAHS[i][0]===n) return SURAHS[i][1]; return ""; }
 function pad(n){ return n<10 ? "0"+n : ""+n; }
 function fmt(s){
@@ -459,7 +515,7 @@ function applyFilter(){
   var rows = listEl.children;
   for(var i=0;i<rows.length;i++){
     var li = rows[i], n = +li.dataset.n;
-    var ok = (!q || li.dataset.key.indexOf(q)>=0) && (!favFilter || favs.has(n)) && (!savedFilter || !!saved[riwaya+":"+n]);
+    var ok = (!q || li.dataset.key.indexOf(q)>=0) && (!favFilter || favs.has(n)) && (!savedFilter || !!saved[pkey(riwaya,n)]);
     li.hidden = !ok;
     if(ok) shown++;
   }
@@ -485,7 +541,7 @@ function updateNowPlaying(){
   subline.textContent = "114 سورة · " + RIWAYAT[riwaya].label;
   pFav.setAttribute("aria-pressed", favs.has(current.surah) ? "true":"false");
   markRow();
-  document.title = name + " · المنشاوي";
+  document.title = name + " · " + RECITERS[reciter].short;
   setMediaSession();
 }
 
@@ -494,7 +550,7 @@ function loadSurah(n, opts){
   if(n<1) n=1; if(n>114) n=114;
   if(!opts.silent) saveLast();          /* يحفظ موضع السورة الحالية قبل الانتقال */
   current.surah = n;
-  var pos = opts.position != null ? opts.position : (positions[riwaya+":"+n] || 0);
+  var pos = opts.position != null ? opts.position : (positions[pkey(riwaya,n)] || 0);
   current.position = pos;
   pendingSeek = pos;
   audio.src = url(riwaya,n);
@@ -525,9 +581,9 @@ function step(delta){
 
 function saveLast(){
   if(audio.readyState === 0 && !audio.currentTime) return;
-  last = { riwaya:riwaya, surah:current.surah, position:audio.currentTime||0, at:Date.now() };
+  last = { reciter:reciter, riwaya:riwaya, surah:current.surah, position:audio.currentTime||0, at:Date.now() };
   sset("last",last);
-  positions[riwaya+":"+current.surah] = Math.round(audio.currentTime||0);
+  positions[pkey(riwaya,current.surah)] = Math.round(audio.currentTime||0);
   var keys = Object.keys(positions);
   if(keys.length>60){ delete positions[keys[0]]; }
   sset("positions",positions);
@@ -659,7 +715,7 @@ function updateStorageLine(){
 function updateDlButton(n){
   var el = listEl.querySelector('[data-dl="'+n+'"]');
   if(!el) return;
-  var key = riwaya+":"+n, st = dlState[key];
+  var key = pkey(riwaya,n), st = dlState[key];
   if(st && st.total){
     el.className = "dl busy";
     el.textContent = Math.min(99, Math.floor(st.loaded/st.total*100))+"%";
@@ -689,14 +745,14 @@ function requestPersist(){
 
 function enqueueDownload(n, opts){
   opts = opts || {};
-  var key = riwaya+":"+n;
+  var key = pkey(riwaya,n);
   if(saved[key]){
     if(!opts.silent) toast("سورة "+nameOf(n)+" محفوظة بالفعل");
     return;
   }
   if(dlState[key]) return;
   dlState[key] = {queued:true, loaded:0, total:0};
-  dlQueue.push({riwaya:riwaya, surah:n, key:key});
+  dlQueue.push({server:RIWAYAT[riwaya].server, surah:n, key:key});
   updateDlButton(n);
   pumpQueue();
 }
@@ -720,7 +776,7 @@ function streamResponse(body, total){
 }
 
 function doDownload(job){
-  var u = url(job.riwaya, job.surah);
+  var u = urlFor(job.server, job.surah);
   var st = dlState[job.key] = {queued:false, loaded:0, total:0};
   var lastPaint = 0;
   return (async function(){
@@ -774,7 +830,7 @@ function doDownload(job){
 }
 
 function removeSaved(n){
-  var key = riwaya+":"+n, u = url(riwaya,n);
+  var key = pkey(riwaya,n), u = url(riwaya,n);
   (async function(){
     try{ var c = await caches.open(AUDIO_CACHE); await c.delete(u); }catch(e){}
     delete saved[key]; sset("saved", saved);
@@ -790,7 +846,7 @@ function scheduleAutoSave(){
   autoTimer = setTimeout(async function(){
     if(audio.paused || !audio.currentSrc) return;
     if(navigator.connection && navigator.connection.saveData) return;
-    var n = current.surah, key = riwaya+":"+n;
+    var n = current.surah, key = pkey(riwaya,n);
     if(saved[key] || dlState[key]) return;
     var len = 0;
     try{
@@ -810,6 +866,20 @@ function scheduleAutoSave(){
   }, 8000);
 }
 
+/* رابط ملف صوتي → قارئ ورواية ورقم سورة */
+function parseAudio(u){
+  for(var cid in RECITERS){
+    var rw = RECITERS[cid].riwayat;
+    for(var r in rw){
+      if(u.indexOf(rw[r].server)===0){
+        var m = u.slice(rw[r].server.length).match(/^(\d{3})\.mp3$/);
+        if(m) return {reciter:cid, riwaya:r, surah:parseInt(m[1],10)};
+      }
+    }
+  }
+  return null;
+}
+
 function reconcileSaved(){
   if(!("caches" in window)) { updateStorageLine(); return; }
   (async function(){
@@ -818,11 +888,9 @@ function reconcileSaved(){
       var keys = await c.keys();
       var seen = {};
       for(var i=0;i<keys.length;i++){
-        var m = keys[i].url.match(/\/(r1|r2)\/(\d{3})\.mp3$/);
-        if(!m) continue;
-        var r = m[1]==="r1" ? "murattal" : "mujawwad";
-        var n = parseInt(m[2],10);
-        var key = r+":"+n;
+        var info = parseAudio(keys[i].url);
+        if(!info) continue;
+        var key = pkeyFor(info.reciter, info.riwaya, info.surah);
         seen[key] = true;
         if(!saved[key]){
           var resp = await c.match(keys[i]);
@@ -914,7 +982,8 @@ function setSleep(mode){
 function showResume(){
   if(!last || !last.surah || !(last.position>10)) { resumeEl.hidden = true; return; }
   rName.textContent = "أكمل من حيث توقفت · " + nameOf(last.surah);
-  rMeta.textContent = RIWAYAT[last.riwaya] ? (RIWAYAT[last.riwaya].label + " · " + fmt(last.position)) : fmt(last.position);
+  var cid = recOf(last), lbl = riwayaLabelOf(cid,last.riwaya);
+  rMeta.textContent = (lbl ? lbl + " · " : "") + RECITERS[cid].short + " · " + fmt(last.position);
   resumeEl.hidden = false;
 }
 
@@ -930,7 +999,7 @@ listEl.addEventListener("click", function(e){
   var dl = e.target.closest("[data-dl]");
   if(dl){
     var dn = +dl.dataset.dl;
-    if(saved[riwaya+":"+dn]) removeSaved(dn);
+    if(saved[pkey(riwaya,dn)]) removeSaved(dn);
     else enqueueDownload(dn);
     return;
   }
@@ -970,6 +1039,18 @@ document.querySelectorAll("[data-riwaya]").forEach(function(b){
   });
 });
 
+document.querySelectorAll("[data-reciter]").forEach(function(b){
+  b.addEventListener("click", function(){
+    var id = b.dataset.reciter;
+    if(id===reciter) return;
+    var wasPlaying = !audio.paused;
+    saveLast();
+    applyReciter(id);
+    loadSurah(current.surah,{autoplay:wasPlaying, position:0, silent:true});
+    toast("القارئ: " + RECITER);
+  });
+});
+
 playBtn.addEventListener("click", togglePlay);
 $("prev").addEventListener("click", function(){ step(-1); });
 $("next").addEventListener("click", function(){ step(1); });
@@ -998,10 +1079,12 @@ seekEl.addEventListener("change", function(){
 });
 
 $("rGo").addEventListener("click", function(){
+  var cid = recOf(last);
+  if(cid!==reciter) applyReciter(cid);
   var r = last && RIWAYAT[last.riwaya] ? last.riwaya : riwaya;
   if(r!==riwaya){
     riwaya = r; sset("riwaya",riwaya);
-    document.querySelectorAll("[data-riwaya]").forEach(function(x){ x.classList.toggle("on", x.dataset.riwaya===r); });
+    syncControls();
   }
   loadSurah(last.surah,{autoplay:true, position:last.position, silent:true});
   resumeEl.hidden = true;
@@ -1010,17 +1093,21 @@ $("rX").addEventListener("click", function(){ resumeEl.hidden = true; });
 
 /* ---------- init ---------- */
 buildList();
-document.querySelectorAll("[data-riwaya]").forEach(function(x){ x.classList.toggle("on", x.dataset.riwaya===riwaya); });
+syncControls();
 setSpeed(speed);
 applyFilter();
 
 var startSurah = 1, startPos = 0;
-if(last && last.surah && RIWAYAT[last.riwaya]){
-  if(last.riwaya!==riwaya){
-    riwaya = last.riwaya;
-    document.querySelectorAll("[data-riwaya]").forEach(function(x){ x.classList.toggle("on", x.dataset.riwaya===riwaya); });
+if(last && last.surah){
+  /* اختيار القارئ المحفوظ هو الأولوية؛ آخر سورة تُستأنف فقط إذا كانت لنفس القارئ */
+  var lastReciter = recOf(last);
+  var sameReciter = lastReciter===reciter && last.riwaya && !!RIWAYAT[last.riwaya];
+  if(sameReciter && last.riwaya!==riwaya){
+    riwaya = last.riwaya; sset("riwaya",riwaya);
   }
-  startSurah = last.surah; startPos = last.position||0;
+  startSurah = last.surah;
+  startPos = sameReciter ? (last.position||0) : 0;
+  syncControls();
 }
 loadSurah(startSurah,{position:startPos, silent:true});
 showResume();
